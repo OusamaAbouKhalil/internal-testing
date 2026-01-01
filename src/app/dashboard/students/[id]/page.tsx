@@ -41,6 +41,7 @@ export default function StudentDetailPage() {
   const [student, setStudent] = useState<Student | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showAllRatings, setShowAllRatings] = useState(false);
   
   const { languages, subjects, fetchLanguages, fetchSubjects } = useResourcesManagementStore();
 
@@ -413,20 +414,107 @@ export default function StudentDetailPage() {
                     </p>
                   </div>
                 )}
-                {student.rating !== undefined && student.rating > 0 && (
-                  <div>
-                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
-                      <Star className="h-4 w-4" />
-                      Rating
-                    </label>
-                    <p className="text-2xl font-bold text-yellow-600 mt-1 flex items-center gap-1">
-                      {student.rating.toFixed(1)} ⭐
-                    </p>
-                  </div>
-                )}
+                {/* Rating Display */}
+                {(() => {
+                  const appRatings = student.app_ratings || [];
+                  const hasAppRatings = appRatings.length > 0;
+                  
+                  // Calculate average from app_ratings, fallback to legacy rating field
+                  const displayRating = hasAppRatings
+                    ? appRatings.reduce((acc, r) => acc + r.rating, 0) / appRatings.length
+                    : (student.rating || 0);
+
+                  if (displayRating > 0) {
+                    return (
+                      <div>
+                        <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                          <Star className="h-4 w-4" />
+                          {hasAppRatings ? `Average Rating (${appRatings.length})` : 'Rating'}
+                        </label>
+                        <p className="text-2xl font-bold text-yellow-600 mt-1 flex items-center gap-1">
+                          {displayRating.toFixed(1)} ⭐
+                        </p>
+                      </div>
+                    );
+                  }
+                  return null;
+                })()}
               </div>
             </CardContent>
           </Card>
+
+          {/* Feedbacks List */}
+          {/* Feedbacks List */}
+          {student.app_ratings && student.app_ratings.length > 0 && (
+            <Card>
+              <CardHeader className="flex flex-row items-center justify-between pb-2">
+                <CardTitle>App Feedbacks</CardTitle>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-muted-foreground">
+                    {student.app_ratings.length} total
+                  </span>
+                  {student.app_ratings.length > 3 && (
+                    <Button 
+                      variant="ghost" 
+                      size="sm" 
+                      onClick={() => setShowAllRatings(!showAllRatings)}
+                    >
+                      {showAllRatings ? 'Show Less' : 'See All'}
+                    </Button>
+                  )}
+                </div>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-4">
+                  {[...student.app_ratings]
+                    .reverse()
+                    .slice(0, showAllRatings ? undefined : 3)
+                    .map((rating, index) => {
+                      const isLowRating = rating.rating <= 3;
+                      return (
+                        <div 
+                          key={index} 
+                          className={`border-b last:border-0 pb-4 last:pb-0 p-3 rounded-md transition-all ${
+                            isLowRating 
+                              ? "bg-red-50/50 shadow-[0_0_10px_rgba(239,68,68,0.15)] border border-red-200" 
+                              : "hover:bg-muted/50"
+                          }`}
+                        >
+                          <div className="flex justify-between items-start mb-2">
+                            <div className="flex items-center gap-2">
+                              <span className={`font-bold ${isLowRating ? 'text-red-600' : 'text-yellow-600'}`}>
+                                {rating.rating} ⭐
+                              </span>
+                              {isLowRating && (
+                                <Badge variant="destructive" className="h-5 px-1.5 text-[10px] uppercase">
+                                  Needs Attention
+                                </Badge>
+                              )}
+                            </div>
+                            <span className="text-xs text-muted-foreground">
+                              {rating.created_at?._seconds 
+                                ? formatDate(new Date(rating.created_at._seconds * 1000).toISOString())
+                                : 'Unknown date'}
+                            </span>
+                          </div>
+                          {rating.review && (
+                            <p className="text-sm text-gray-700 italic">"{rating.review}"</p>
+                          )}
+                        </div>
+                      );
+                  })}
+                  
+                  {!showAllRatings && student.app_ratings.length > 3 && (
+                     <div className="text-center pt-2">
+                        <Button variant="link" onClick={() => setShowAllRatings(true)}>
+                          Show {student.app_ratings.length - 3} more...
+                        </Button>
+                     </div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Right Column - Metadata */}

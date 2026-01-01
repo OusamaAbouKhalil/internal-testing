@@ -8,14 +8,16 @@ import { Badge } from '@/components/ui/badge';
 import { LoadingSpinner } from '@/components/ui/loading-spinner';
 import { Request } from '@/types/request';
 import { Tutor } from '@/types/tutor';
-import { UserPlus, AlertCircle } from 'lucide-react';
+import { UserPlus, AlertCircle, ArrowRightLeft } from 'lucide-react';
 // Removed pricing-utils imports - no longer using multiplier calculations
 
 interface AssignmentManagementProps {
   request: Request;
   onAssignTutor: (tutorId: string, tutorPrice: string, studentPrice?: string, minPrice?: string) => void;
+  onTransferRequest?: (tutorId: string, tutorNickname: string, tutorPrice: string, studentPrice?: string) => void;
   onSetMinPrice?: (minPrice: string) => void;
   loading: boolean;
+  isTransferMode?: boolean;
 }
 
 function TutorSearchComponent({ 
@@ -210,8 +212,10 @@ const normalizePrice = (value: string | number | null | undefined): string => {
 export function AssignmentManagement({ 
   request, 
   onAssignTutor,
+  onTransferRequest,
   onSetMinPrice,
-  loading 
+  loading,
+  isTransferMode = false
 }: AssignmentManagementProps) {
   const [selectedTutor, setSelectedTutor] = useState<Tutor | null>(null);
   const [tutorPrice, setTutorPrice] = useState(normalizePrice(request.tutor_price));
@@ -232,11 +236,29 @@ export function AssignmentManagement({
     setSelectedTutor(tutor);
   };
 
+  const isSwitchingTutor = !!(request.tutor_id && selectedTutor && selectedTutor.id !== request.tutor_id);
+  const isTransfer = isTransferMode || isSwitchingTutor;
+
   const handleUpdatePrices = () => {
     if (selectedTutor && tutorPrice) {
       // Use studentPrice if provided, otherwise use tutorPrice (no multiplier calculation)
       const finalStudentPrice = studentPrice || tutorPrice;
       
+      if (isTransfer) {
+        if (onTransferRequest) {
+          onTransferRequest(
+            selectedTutor.id,
+            selectedTutor.nickname || selectedTutor.full_name,
+            tutorPrice,
+            finalStudentPrice || undefined
+          );
+        } else {
+          console.error('Transfer mode active but onTransferRequest callback is missing');
+        }
+        // Do not fall through to assign logic
+        return;
+      }
+
       // Pass tutor_price, student_price, and min_price all at once
       onAssignTutor(
         selectedTutor.id, 
@@ -270,6 +292,8 @@ export function AssignmentManagement({
   const normalizedCurrent = normalizePrice(request.min_price).trim();
   const normalizedNew = minPrice.trim();
   const minPriceHasChanged = normalizedNew !== normalizedCurrent;
+
+
 
   return (
     <div className="space-y-4">
@@ -365,9 +389,19 @@ export function AssignmentManagement({
           onClick={handleUpdatePrices}
           disabled={loading || (!selectedTutor && !request.tutor_id) || !tutorPrice}
           className="w-full"
+          variant={isTransfer ? "destructive" : "default"} 
         >
-          <UserPlus className="h-4 w-4 mr-2" />
-          {selectedTutor || request.tutor_id ? 'Update Prices & Assign Tutor' : 'Update Prices'}
+          {isTransfer ? (
+            <>
+                <ArrowRightLeft className="h-4 w-4 mr-2" />
+                Transfer Request & Update Prices
+            </>
+          ) : (
+            <>
+                <UserPlus className="h-4 w-4 mr-2" />
+                {selectedTutor || request.tutor_id ? 'Update Prices & Assign Tutor' : 'Update Prices'}
+            </>
+          )}
         </Button>
       </div>
     </div>

@@ -617,21 +617,36 @@ function RequestCard({ request }: { request: Request }) {
   };
 
   const hasIssueReported = request?.issue_reported === "1";
+  
+  // Normalize cancel reason
+  const normalizedCancelReason = request.cancel_reason || request.cancelReason;
+  
+  // Use the new explicit flag 'tutor_withdrew' OR fallback to the explicit 'WITHDRAW' reason logic if flag not present yet
+  const isTutorWithdrawn = (request.request_status === 'ONGOING' && normalizedCancelReason === 'WITHDRAW') || request.tutor_withdrew === '1';
+  
+  console.log(`[RequestCard Debug] ID: ${request.id}, Status: ${request.request_status}, TutorWithdrew: ${request.tutor_withdrew}, CancelReason: ${normalizedCancelReason}`);
 
   return (
     <Card 
       id={`request-${request.id}`}
       className={`hover:shadow-md transition-all cursor-pointer min-w-0 ${
-        hasIssueReported 
+        hasIssueReported || isTutorWithdrawn
           ? 'ring-2 ring-offset-2 shadow-lg' 
           : ''
       }`}
-      style={hasIssueReported ? {
-        boxShadow: '0 0 20px 5px rgba(208, 64, 201, 0.4), 0 10px 15px -3px rgba(208, 64, 201, 0.3), 0 4px 6px -2px rgba(208, 64, 201, 0.2), 0 0 0 2px rgba(208, 64, 201, 0.8)',
-        borderColor: '#D040C9',
-        borderWidth: '2px',
-        '--tw-ring-color': '#D040C9'
-      } as React.CSSProperties & { '--tw-ring-color'?: string } : undefined}
+      style={
+        hasIssueReported ? {
+          boxShadow: '0 0 20px 5px rgba(208, 64, 201, 0.4), 0 10px 15px -3px rgba(208, 64, 201, 0.3), 0 4px 6px -2px rgba(208, 64, 201, 0.2), 0 0 0 2px rgba(208, 64, 201, 0.8)',
+          borderColor: '#D040C9',
+          borderWidth: '2px',
+          '--tw-ring-color': '#D040C9'
+        } as React.CSSProperties : isTutorWithdrawn ? {
+          boxShadow: '0 0 20px 5px rgba(239, 68, 68, 0.4), 0 10px 15px -3px rgba(239, 68, 68, 0.3), 0 4px 6px -2px rgba(239, 68, 68, 0.2), 0 0 0 2px rgba(239, 68, 68, 0.8)',
+          borderColor: '#EF4444',
+          borderWidth: '2px',
+          '--tw-ring-color': '#EF4444'
+        } as React.CSSProperties: undefined
+      }
     >
       <CardHeader className="pb-3">
         <div className="flex justify-between items-start gap-2">
@@ -666,6 +681,16 @@ function RequestCard({ request }: { request: Request }) {
           <Badge className={`text-xs ${getRequestStatusColor(request.request_status)}`}>
             {getRequestStatusLabel(request.request_status)}
           </Badge>
+          {isTutorWithdrawn && (
+            <Badge variant="destructive" className="text-xs">
+              {request.tutor_withdrew_nickname 
+                ? `${request.tutor_withdrew_nickname} Withdrew` 
+                : request.tutor_withdrew_id 
+                  ? `Tutor (${request.tutor_withdrew_id}) Withdrew` 
+                  : 'Tutor Withdrew'
+              }
+            </Badge>
+          )}
           {hasIssueReported && (
             <Badge 
               variant="destructive" 
@@ -689,10 +714,10 @@ function RequestCard({ request }: { request: Request }) {
       <CardContent className="space-y-3">
         <div className="space-y-2">
 
-          {request.cancel_reason && (
+          {normalizedCancelReason && (
             <div className="flex justify-between text-sm gap-2">
               <span className="text-muted-foreground flex-shrink-0">Cancel Reason:</span>
-              <span className="font-medium text-right ">{request.cancel_reason}</span>
+              <span className="font-medium text-right ">{normalizedCancelReason}</span>
             </div>
           )}
 
@@ -815,7 +840,8 @@ function RequestActions({ request: initialRequest }: { request: Request }) {
     fetchTutorOffers,
     tutorOffers,
     loading,
-    updateRequest
+    updateRequest,
+    transferRequest
   } = useRequestManagementStore();
 
   // Get the latest request from the store to ensure we have the most up-to-date data
@@ -845,6 +871,25 @@ function RequestActions({ request: initialRequest }: { request: Request }) {
       // The store will optimistically update, so the request prop will be updated automatically
     } catch (error) {
       console.error('Error setting minimum price:', error);
+    }
+  };
+
+  const handleTransferRequest = async (tutorId: string, tutorNickname: string, tutorPrice: string, studentPrice?: string) => {
+    try {
+      // 1. Update prices first so transfer logic picks them up from DB
+      const updates: any = {};
+      if (tutorPrice && tutorPrice !== request.tutor_price) updates.tutor_price = tutorPrice;
+      if (studentPrice && studentPrice !== request.student_price) updates.student_price = studentPrice;
+      
+      if (Object.keys(updates).length > 0) {
+          await updateRequest(request.id, updates);
+      }
+      
+      // 2. Perform Transfer
+      await transferRequest(request.id, tutorId, tutorNickname);
+      setIsOpen(false);
+    } catch (error) {
+      console.error('Error transferring request:', error);
     }
   };
 
@@ -925,6 +970,7 @@ function RequestActions({ request: initialRequest }: { request: Request }) {
             <AssignmentManagement 
               request={request}
               onAssignTutor={handleAssignTutor}
+              onTransferRequest={handleTransferRequest}
               onSetMinPrice={handleSetMinPrice}
               loading={loading}
             />

@@ -7,6 +7,7 @@ export interface Request {
   answer_text: string | null;
   assistance_type: string; // ENUM: project, exam, homework, thesis, q&a, one-on-one, online
   cancel_reason: string | null;
+  cancelReason?: string | null;
   cancelled: string; // "0" or "1"
   cms_attributes: string; // "0" or other JSON
   comments: string | null;
@@ -60,6 +61,9 @@ export interface Request {
   tutor_id: string; // text
   tutor_meeting_url: string | null;
   tutor_nickname: string | null;
+  tutor_withdrew: string; // "0" or "1"
+  tutor_withdrew_id?: string;
+  tutor_withdrew_nickname?: string;
   tutor_price: string; // numeric stored as text
   updated_at: string | { _seconds: number; _nanoseconds: number };
   version: string; // numeric stored as text
@@ -145,7 +149,8 @@ export enum BidStatus {
   PENDING = 'PENDING',
   ACCEPTED = 'ACCEPTED',
   REJECTED = 'REJECTED',
-  CANCELLED = 'CANCELLED'
+  CANCELLED = 'CANCELLED',
+  WITHDRAW = 'WITHDRAW'
 }
 
 // Helper functions for enums

@@ -68,6 +68,7 @@ interface RequestManagementStore {
   setMinPrice: (requestId: string, minPrice: string) => Promise<void>;
   cancelRequest: (requestId: string, reason: string) => Promise<void>;
   completeRequest: (requestId: string, feedback?: string) => Promise<void>;
+  transferRequest: (requestId: string, newTutorId: string, newTutorNickname: string) => Promise<void>;
   
   // File Management Actions
   updateRequestFiles: (requestId: string, fileLinks: string[], fileNames: string[]) => Promise<void>;
@@ -640,6 +641,39 @@ export const useRequestManagementStore = create<RequestManagementStore>((set, ge
       console.error('Error completing request:', error);
       set({ 
         error: error.message || 'Failed to complete request',
+        loading: false 
+      });
+      throw error;
+    }
+  },
+
+  transferRequest: async (requestId, newTutorId, newTutorNickname) => {
+    try {
+      set({ loading: true, error: null });
+      
+      const response = await fetch(`/api/requests/${requestId}/actions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'transfer_request',
+          newTutorId,
+          newTutorNickname
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to transfer request');
+      }
+      
+      set({ loading: false, pageCache: new Map() }); // Clear cache
+      get().fetchRequests(); // Refresh the list
+    } catch (error: any) {
+      console.error('Error transferring request:', error);
+      set({ 
+        error: error.message || 'Failed to transfer request',
         loading: false 
       });
       throw error;

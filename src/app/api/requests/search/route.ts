@@ -121,6 +121,9 @@ export async function POST(request: Request) {
           'tutor_accepted',
           'tutor_meeting_url',
           'cancel_reason',
+          'tutor_withdrew',
+          'tutor_withdrew_id',
+          'tutor_withdrew_nickname',
         ],
       },
     });

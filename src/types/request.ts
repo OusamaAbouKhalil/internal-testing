@@ -61,7 +61,7 @@ export interface Request {
   tutor_id: string; // text
   tutor_meeting_url: string | null;
   tutor_nickname: string | null;
-  tutor_withdrew: string; // "0" or "1"
+  tutor_withdrew: string | boolean; // "0" or "1" or true/false
   tutor_withdrew_id?: string;
   tutor_withdrew_nickname?: string;
   tutor_price: string; // numeric stored as text

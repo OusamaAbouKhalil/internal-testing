@@ -622,7 +622,11 @@ function RequestCard({ request }: { request: Request }) {
   const normalizedCancelReason = request.cancel_reason || request.cancelReason;
   
   // Use the new explicit flag 'tutor_withdrew' OR fallback to the explicit 'WITHDRAW' reason logic if flag not present yet
-  const isTutorWithdrawn = (request.request_status === 'ONGOING' && normalizedCancelReason === 'WITHDRAW') || request.tutor_withdrew === '1';
+  const isTutorWithdrawn = (request.request_status === 'ONGOING' && normalizedCancelReason === 'WITHDRAW') || 
+    request.tutor_withdrew === '1' || 
+    request.tutor_withdrew === true || 
+    // @ts-ignore - handling potential number type from raw Firestore data
+    request.tutor_withdrew === 1;
   
   console.log(`[RequestCard Debug] ID: ${request.id}, Status: ${request.request_status}, TutorWithdrew: ${request.tutor_withdrew}, CancelReason: ${normalizedCancelReason}`);
 

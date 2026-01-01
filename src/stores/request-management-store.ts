@@ -98,7 +98,7 @@ const convertTimestamps = (items: any[]) => {
     created_at: item.created_at?.toDate?.()?.toISOString() || item.created_at,
     updated_at: item.updated_at?.toDate?.()?.toISOString() || item.updated_at,
     date: item.date?.toDate?.()?.toISOString() || item.date,
-    deadline: item.deadline?.toDate?.()?.toISOString() || item.deadline,
+
     deleted_at: item.deleted_at?.toDate?.()?.toISOString() || item.deleted_at,
   }));
 };

@@ -27,6 +27,19 @@ export async function POST(request: Request) {
   const page = Math.max(1, body.page || 1);
   const perPage = Math.max(1, Math.min(100, body.perPage || 10));
   
+  // Check if we should skip Algolia and use Firestore directly (useful for testing)
+  const skipAlgolia = process.env.SKIP_ALGOLIA === 'true' || process.env.NEXT_PUBLIC_SKIP_ALGOLIA === 'true';
+  
+  if (skipAlgolia) {
+    console.log('[Tutors Search] Skipping Algolia, using Firestore directly...');
+    try {
+      return await fallbackToFirestore(body, page, perPage);
+    } catch (fallbackErr: any) {
+      console.error('Firestore fallback error:', fallbackErr);
+      return NextResponse.json({ success: false, error: fallbackErr?.message || 'Search failed' }, { status: 500 });
+    }
+  }
+  
   try {
 
     // Combine all search queries (search, email, nickname, phone, whatsapp_phone) into one query
@@ -129,8 +142,21 @@ export async function POST(request: Request) {
 
     // Fallback to Firestore if Algolia index is empty
     if (res.nbHits === 0) {
-      console.log('[Tutors Search] Algolia index is empty, falling back to Firestore...');
-      return await fallbackToFirestore(body, page, perPage);
+      console.log('[Tutors Search] Algolia index is empty (0 results), falling back to Firestore...');
+      try {
+        return await fallbackToFirestore(body, page, perPage);
+      } catch (fallbackErr: any) {
+        console.error('[Tutors Search] Firestore fallback error:', fallbackErr);
+        // Return empty results instead of error if both fail
+        return NextResponse.json({
+          success: true,
+          hits: [],
+          total: 0,
+          page: 1,
+          totalPages: 0,
+          perPage,
+        });
+      }
     }
 
     return NextResponse.json({
@@ -142,14 +168,21 @@ export async function POST(request: Request) {
       perPage,
     });
   } catch (err: any) {
-    console.error('Algolia search error:', err);
-    // Fallback to Firestore on error
+    console.error('[Tutors Search] Algolia error:', err);
     console.log('[Tutors Search] Algolia error, falling back to Firestore...');
     try {
       return await fallbackToFirestore(body, page, perPage);
     } catch (fallbackErr: any) {
-      console.error('Firestore fallback error:', fallbackErr);
-      return NextResponse.json({ success: false, error: err?.message || 'Search failed' }, { status: 500 });
+      console.error('[Tutors Search] Firestore fallback error:', fallbackErr);
+      // Return empty results instead of error if both fail
+      return NextResponse.json({
+        success: true,
+        hits: [],
+        total: 0,
+        page: 1,
+        totalPages: 0,
+        perPage,
+      });
     }
   }
 }
@@ -161,6 +194,14 @@ async function fallbackToFirestore(
   perPage: number
 ) {
   try {
+    console.log('[Tutors Search] Firestore fallback - Query params:', {
+      query: body.query,
+      filters: body.filters,
+      page,
+      perPage,
+      projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    });
+    
     const f = body.filters || {};
     let query = adminDb.collection('tutors').orderBy('created_at', 'desc');
 
@@ -188,8 +229,10 @@ async function fallbackToFirestore(
 
     query = query.limit(perPage + 1);
 
+    console.log('[Tutors Search] Firestore fallback - Executing query...');
     const snapshot = await query.get();
     const docs = snapshot.docs;
+    console.log('[Tutors Search] Firestore fallback - Retrieved documents:', docs.length);
     const hasNextPage = docs.length > perPage;
     const tutorDocs = hasNextPage ? docs.slice(0, perPage) : docs;
 

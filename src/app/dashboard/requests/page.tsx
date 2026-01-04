@@ -695,6 +695,15 @@ function RequestCard({ request }: { request: Request }) {
               }
             </Badge>
           )}
+          {request.has_agreed_price && (
+            <Badge 
+              variant="outline" 
+              className="text-xs border-orange-500 text-orange-700 bg-orange-50"
+              title="Agreed price has been set for this transferred request"
+            >
+              Agreed Price Set
+            </Badge>
+          )}
           {hasIssueReported && (
             <Badge 
               variant="destructive" 

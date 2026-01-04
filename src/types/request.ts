@@ -65,6 +65,8 @@ export interface Request {
   tutor_withdrew_id?: string;
   tutor_withdrew_nickname?: string;
   tutor_price: string; // numeric stored as text
+  has_agreed_price?: boolean; // Flag indicating if an agreed price has been set for a transferred request
+  agreed_price_tutor_id?: string; // ID of the tutor whose bid has an agreed price
   updated_at: string | { _seconds: number; _nanoseconds: number };
   version: string; // numeric stored as text
   zoom_information: string | null; // string/object
@@ -77,6 +79,7 @@ export interface TutorOffer {
   created_at: string | { _seconds: number; _nanoseconds: number };
   price: string; // numeric stored as text - calculated price (tutor_price × multiplier)
   tutor_price: string; // numeric stored as text - what tutor will receive
+  agreed_price?: number; // Private agreed price after transfer (only visible to tutor)
   request_id: string;
   status: string;
   tutor_id: string;

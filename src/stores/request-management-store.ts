@@ -83,6 +83,7 @@ interface RequestManagementStore {
   deleteTutorOffer: (offerId: string, requestId: string) => Promise<void>;
   acceptTutorOffer: (offerId: string, requestId: string) => Promise<void>;
   rejectTutorOffer: (offerId: string, requestId: string, reason?: string) => Promise<void>;
+  updateAgreedPrice: (requestId: string, tutorId: string, agreedPrice: number) => Promise<void>;
   
   // Utility
   setLoading: (loading: boolean) => void;
@@ -975,6 +976,42 @@ export const useRequestManagementStore = create<RequestManagementStore>((set, ge
       console.error('Error rejecting tutor offer:', error);
       set({ 
         error: error.message || 'Failed to reject tutor offer',
+        loading: false 
+      });
+      throw error;
+    }
+  },
+
+  updateAgreedPrice: async (requestId, tutorId, agreedPrice) => {
+    try {
+      set({ loading: true, error: null });
+      
+      const response = await fetch(
+        `/api/requests/${requestId}/tutor-offers/${tutorId}/agreed-price`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agreedPrice })
+        }
+      );
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update agreed price');
+      }
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        set({ loading: false });
+        get().fetchTutorOffers(requestId); // Refresh offers to show updated price
+      } else {
+        throw new Error(data.error || 'Failed to update agreed price');
+      }
+    } catch (error: any) {
+      console.error('Error updating agreed price:', error);
+      set({ 
+        error: error.message || 'Failed to update agreed price',
         loading: false 
       });
       throw error;

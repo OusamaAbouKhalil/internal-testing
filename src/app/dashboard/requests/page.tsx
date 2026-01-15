@@ -628,13 +628,17 @@ function RequestCard({ request }: { request: Request }) {
     // @ts-ignore - handling potential number type from raw Firestore data
     request.tutor_withdrew === 1;
   
+  // Check if request was cancelled after payment
+  const isCancelledAfterPayment = request.request_status?.toLowerCase() === 'cancelled' && 
+    (request.is_paid === '1' || String(request.is_paid) === '1' || request.paid === '1' || String(request.paid) === '1');
+  
   console.log(`[RequestCard Debug] ID: ${request.id}, Status: ${request.request_status}, TutorWithdrew: ${request.tutor_withdrew}, CancelReason: ${normalizedCancelReason}`);
 
   return (
     <Card 
       id={`request-${request.id}`}
       className={`hover:shadow-md transition-all cursor-pointer min-w-0 ${
-        hasIssueReported || isTutorWithdrawn
+        hasIssueReported || isTutorWithdrawn || isCancelledAfterPayment
           ? 'ring-2 ring-offset-2 shadow-lg' 
           : ''
       }`}
@@ -645,6 +649,11 @@ function RequestCard({ request }: { request: Request }) {
           borderWidth: '2px',
           '--tw-ring-color': '#D040C9'
         } as React.CSSProperties : isTutorWithdrawn ? {
+          boxShadow: '0 0 20px 5px rgba(239, 68, 68, 0.4), 0 10px 15px -3px rgba(239, 68, 68, 0.3), 0 4px 6px -2px rgba(239, 68, 68, 0.2), 0 0 0 2px rgba(239, 68, 68, 0.8)',
+          borderColor: '#EF4444',
+          borderWidth: '2px',
+          '--tw-ring-color': '#EF4444'
+        } as React.CSSProperties : isCancelledAfterPayment ? {
           boxShadow: '0 0 20px 5px rgba(239, 68, 68, 0.4), 0 10px 15px -3px rgba(239, 68, 68, 0.3), 0 4px 6px -2px rgba(239, 68, 68, 0.2), 0 0 0 2px rgba(239, 68, 68, 0.8)',
           borderColor: '#EF4444',
           borderWidth: '2px',
@@ -718,6 +727,14 @@ function RequestCard({ request }: { request: Request }) {
             >
               <AlertTriangle className="h-3 w-3 mr-1 fill-white" />
               Issue Reported
+            </Badge>
+          )}
+          {isCancelledAfterPayment && (
+            <Badge 
+              variant="destructive" 
+              className="text-xs"
+            >
+              Cancelled After Payment
             </Badge>
           )}
           {/* Student quick view */}

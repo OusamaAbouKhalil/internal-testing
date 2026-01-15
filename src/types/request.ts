@@ -71,6 +71,8 @@ export interface Request {
   version: string; // numeric stored as text
   zoom_information: string | null; // string/object
   zoom_user_id: string | null;
+  refunded_amount?: string | number; // numeric stored as text or number
+  refund_percentage?: string | number; // refund percentage (0-100) stored as text or number
 }
 
 export interface TutorOffer {
@@ -272,6 +274,8 @@ export interface UpdateRequestData {
   accepted?: string;
   cancelled?: string;
   completed?: string;
+  refunded_amount?: string | null;
+  refund_percentage?: string | number | null;
 }
 
 // Filter Types

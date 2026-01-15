@@ -47,6 +47,25 @@ export interface Tutor {
   updated_at: string | { _seconds: number; _nanoseconds: number };
   request_count?: number;
   rating?: number;
+  online_tutoring_info?: {
+    timezone?: string;
+    hourly_rate?: number;
+    years_of_experience?: number;
+    max_sessions_per_day?: number;
+    min_time_between_sessions?: number;
+    possible_session_durations?: number[];
+    availability?: {
+      monday?: Array<{ start: string; end: string }>;
+      tuesday?: Array<{ start: string; end: string }>;
+      wednesday?: Array<{ start: string; end: string }>;
+      thursday?: Array<{ start: string; end: string }>;
+      friday?: Array<{ start: string; end: string }>;
+      saturday?: Array<{ start: string; end: string }>;
+      sunday?: Array<{ start: string; end: string }>;
+    };
+    created_at?: string | { _seconds: number; _nanoseconds: number };
+    updated_at?: string | { _seconds: number; _nanoseconds: number };
+  };
 }
 
 // Enums for tutor attributes

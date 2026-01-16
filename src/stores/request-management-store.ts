@@ -68,6 +68,7 @@ interface RequestManagementStore {
   setMinPrice: (requestId: string, minPrice: string) => Promise<void>;
   cancelRequest: (requestId: string, reason: string) => Promise<void>;
   completeRequest: (requestId: string, feedback?: string) => Promise<void>;
+  transferRequest: (requestId: string, newTutorId: string, newTutorNickname: string) => Promise<void>;
   
   // File Management Actions
   updateRequestFiles: (requestId: string, fileLinks: string[], fileNames: string[]) => Promise<void>;
@@ -82,6 +83,7 @@ interface RequestManagementStore {
   deleteTutorOffer: (offerId: string, requestId: string) => Promise<void>;
   acceptTutorOffer: (offerId: string, requestId: string) => Promise<void>;
   rejectTutorOffer: (offerId: string, requestId: string, reason?: string) => Promise<void>;
+  updateAgreedPrice: (requestId: string, tutorId: string, agreedPrice: number) => Promise<void>;
   
   // Utility
   setLoading: (loading: boolean) => void;
@@ -97,7 +99,7 @@ const convertTimestamps = (items: any[]) => {
     created_at: item.created_at?.toDate?.()?.toISOString() || item.created_at,
     updated_at: item.updated_at?.toDate?.()?.toISOString() || item.updated_at,
     date: item.date?.toDate?.()?.toISOString() || item.date,
-    deadline: item.deadline?.toDate?.()?.toISOString() || item.deadline,
+
     deleted_at: item.deleted_at?.toDate?.()?.toISOString() || item.deleted_at,
   }));
 };
@@ -153,8 +155,21 @@ export const useRequestManagementStore = create<RequestManagementStore>((set, ge
       const result = await response.json();
       if (!result.success) throw new Error(result.error || 'Requests search failed');
 
+      console.log('[Request Store] API Response:', {
+        success: result.success,
+        hitsCount: result.hits?.length || 0,
+        total: result.total,
+        page: result.page,
+        totalPages: result.totalPages,
+      });
+
       const hits = (result.hits || []).map((h: any) => ({ id: h.id || h.objectID, ...h }));
       const converted = convertTimestamps(hits);
+
+      console.log('[Request Store] Processed requests:', {
+        convertedCount: converted.length,
+        firstRequestId: converted[0]?.id || 'none',
+      });
 
       set({
         requests: converted,
@@ -633,6 +648,39 @@ export const useRequestManagementStore = create<RequestManagementStore>((set, ge
     }
   },
 
+  transferRequest: async (requestId, newTutorId, newTutorNickname) => {
+    try {
+      set({ loading: true, error: null });
+      
+      const response = await fetch(`/api/requests/${requestId}/actions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          action: 'transfer_request',
+          newTutorId,
+          newTutorNickname
+        }),
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to transfer request');
+      }
+      
+      set({ loading: false, pageCache: new Map() }); // Clear cache
+      get().fetchRequests(); // Refresh the list
+    } catch (error: any) {
+      console.error('Error transferring request:', error);
+      set({ 
+        error: error.message || 'Failed to transfer request',
+        loading: false 
+      });
+      throw error;
+    }
+  },
+
   // File Management Actions
   updateRequestFiles: async (requestId, fileLinks, fileNames) => {
     try {
@@ -928,6 +976,42 @@ export const useRequestManagementStore = create<RequestManagementStore>((set, ge
       console.error('Error rejecting tutor offer:', error);
       set({ 
         error: error.message || 'Failed to reject tutor offer',
+        loading: false 
+      });
+      throw error;
+    }
+  },
+
+  updateAgreedPrice: async (requestId, tutorId, agreedPrice) => {
+    try {
+      set({ loading: true, error: null });
+      
+      const response = await fetch(
+        `/api/requests/${requestId}/tutor-offers/${tutorId}/agreed-price`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agreedPrice })
+        }
+      );
+      
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to update agreed price');
+      }
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        set({ loading: false });
+        get().fetchTutorOffers(requestId); // Refresh offers to show updated price
+      } else {
+        throw new Error(data.error || 'Failed to update agreed price');
+      }
+    } catch (error: any) {
+      console.error('Error updating agreed price:', error);
+      set({ 
+        error: error.message || 'Failed to update agreed price',
         loading: false 
       });
       throw error;

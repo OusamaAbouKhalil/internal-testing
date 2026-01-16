@@ -12,7 +12,8 @@ import { getRequestTypeLabel } from '@/types/request';
 import { useRequestManagementStore } from '@/stores/request-management-store';
 import { combineDateAndTime, formatDateWithTimezone } from '@/lib/date-utils';
 import { format } from 'date-fns';
-import { Star } from 'lucide-react';
+import { Star, DollarSign } from 'lucide-react';
+import { Input } from '@/components/ui/input';
 
 interface RequestDetailsProps {
   request: Request;
@@ -67,7 +68,7 @@ export function RequestDetails({ request }: RequestDetailsProps) {
     }
   };
 
-  const { updateRequestFiles, loading, updateTutorPaid } = useRequestManagementStore();
+  const { updateRequestFiles, loading, updateTutorPaid, updateRequest } = useRequestManagementStore();
 
   // Parse file arrays from JSON strings
   const fileLinks = request.file_links ? 
@@ -289,6 +290,12 @@ export function RequestDetails({ request }: RequestDetailsProps) {
         </div>
       </div>
 
+      {/* Refunded Amount (for cancelled requests after payment) */}
+      {request.request_status?.toLowerCase() === 'cancelled' && 
+       (request.is_paid === '1' || String(request.is_paid) === '1' || request.paid === '1' || String(request.paid) === '1') && (
+        <RefundedAmountSection request={request} />
+      )}
+
       {/* Description */}
       <div className="space-y-2">
         <Label>Description</Label>
@@ -356,6 +363,104 @@ export function RequestDetails({ request }: RequestDetailsProps) {
         label="Request Files"
         disabled={loading}
       />
+    </div>
+  );
+}
+
+function RefundedAmountSection({ request }: { request: Request }) {
+  const [refundedAmount, setRefundedAmount] = useState<string>(
+    request.refunded_amount ? String(request.refunded_amount) : ''
+  );
+  const [refundPercentage, setRefundPercentage] = useState<string>(
+    request.refund_percentage ? String(request.refund_percentage) : ''
+  );
+  const [isSaving, setIsSaving] = useState(false);
+  const { updateRequest, loading } = useRequestManagementStore();
+
+  const handleSave = async () => {
+    setIsSaving(true);
+    try {
+      const amount = refundedAmount.trim() === '' ? null : parseFloat(refundedAmount);
+      const percentage = refundPercentage.trim() === '' ? null : parseFloat(refundPercentage);
+      await updateRequest(request.id, { 
+        refunded_amount: amount !== null && !isNaN(amount) ? String(amount) : null,
+        refund_percentage: percentage !== null && !isNaN(percentage) ? String(percentage) : null
+      });
+    } catch (error) {
+      console.error('Error updating refunded amount:', error);
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center justify-between">
+        <Label className="flex items-center gap-2">
+          <DollarSign className="h-4 w-4" />
+          Refunded Amount (USD)
+        </Label>
+      </div>
+      <div className="p-4 rounded-lg border bg-red-50 border-red-200">
+        <div className="flex items-center gap-2 mb-3">
+          <div className="w-3 h-3 rounded-full bg-red-500"></div>
+          <span className="font-medium text-red-900">
+            Request Cancelled After Payment
+          </span>
+        </div>
+        <div className="text-sm text-red-700 mb-3">
+          This request was cancelled after payment was made. Enter the refunded amount and/or refund percentage below.
+        </div>
+        <div className="space-y-2">
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <Label className="text-xs text-red-700 mb-1">Refunded Amount (USD)</Label>
+              <Input
+                type="number"
+                step="0.01"
+                min="0"
+                value={refundedAmount}
+                onChange={(e) => setRefundedAmount(e.target.value)}
+                placeholder="0.00"
+              />
+            </div>
+            <div className="flex-1">
+              <Label className="text-xs text-red-700 mb-1">Refund Percentage (%)</Label>
+              <Input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={refundPercentage}
+                onChange={(e) => setRefundPercentage(e.target.value)}
+                placeholder="0.0"
+              />
+            </div>
+          </div>
+          <Button
+            onClick={handleSave}
+            disabled={isSaving || loading}
+            size="sm"
+            className="w-full"
+          >
+            {isSaving ? <LoadingSpinner size="sm" /> : 'Save Refund Information'}
+          </Button>
+        </div>
+        {(request.refunded_amount || request.refund_percentage) && (
+          <div className="mt-2 space-y-1 text-sm text-red-700">
+            {request.refunded_amount && (
+              <div>
+                Current refunded amount: <span className="font-semibold">${parseFloat(String(request.refunded_amount)).toFixed(2)}</span>
+              </div>
+            )}
+            {request.refund_percentage && (
+              <div>
+                Refund percentage: <span className="font-semibold">{parseFloat(String(request.refund_percentage)).toFixed(1)}%</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

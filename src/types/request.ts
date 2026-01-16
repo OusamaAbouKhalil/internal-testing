@@ -7,6 +7,7 @@ export interface Request {
   answer_text: string | null;
   assistance_type: string; // ENUM: project, exam, homework, thesis, q&a, one-on-one, online
   cancel_reason: string | null;
+  cancelReason?: string | null;
   cancelled: string; // "0" or "1"
   cms_attributes: string; // "0" or other JSON
   comments: string | null;
@@ -60,11 +61,18 @@ export interface Request {
   tutor_id: string; // text
   tutor_meeting_url: string | null;
   tutor_nickname: string | null;
+  tutor_withdrew: string | boolean; // "0" or "1" or true/false
+  tutor_withdrew_id?: string;
+  tutor_withdrew_nickname?: string;
   tutor_price: string; // numeric stored as text
+  has_agreed_price?: boolean; // Flag indicating if an agreed price has been set for a transferred request
+  agreed_price_tutor_id?: string; // ID of the tutor whose bid has an agreed price
   updated_at: string | { _seconds: number; _nanoseconds: number };
   version: string; // numeric stored as text
   zoom_information: string | null; // string/object
   zoom_user_id: string | null;
+  refunded_amount?: string | number; // numeric stored as text or number
+  refund_percentage?: string | number; // refund percentage (0-100) stored as text or number
 }
 
 export interface TutorOffer {
@@ -73,6 +81,7 @@ export interface TutorOffer {
   created_at: string | { _seconds: number; _nanoseconds: number };
   price: string; // numeric stored as text - calculated price (tutor_price × multiplier)
   tutor_price: string; // numeric stored as text - what tutor will receive
+  agreed_price?: number; // Private agreed price after transfer (only visible to tutor)
   request_id: string;
   status: string;
   tutor_id: string;
@@ -145,7 +154,8 @@ export enum BidStatus {
   PENDING = 'PENDING',
   ACCEPTED = 'ACCEPTED',
   REJECTED = 'REJECTED',
-  CANCELLED = 'CANCELLED'
+  CANCELLED = 'CANCELLED',
+  WITHDRAW = 'WITHDRAW'
 }
 
 // Helper functions for enums
@@ -264,6 +274,8 @@ export interface UpdateRequestData {
   accepted?: string;
   cancelled?: string;
   completed?: string;
+  refunded_amount?: string | null;
+  refund_percentage?: string | number | null;
 }
 
 // Filter Types

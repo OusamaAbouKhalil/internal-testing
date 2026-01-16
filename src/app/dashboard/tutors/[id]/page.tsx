@@ -28,7 +28,9 @@ import {
   Award,
   Briefcase,
   FileText,
-  MessageCircle
+  MessageCircle,
+  DollarSign,
+  Clock
 } from 'lucide-react';
 import { getImageUrl } from '@/lib/file-upload';
 import Link from 'next/link';
@@ -529,6 +531,107 @@ export default function TutorDetailPage() {
                     </div>
                   ))}
                 </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Online Tutoring Information */}
+          {tutor.online_tutoring_info && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Online Tutoring Information</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {tutor.online_tutoring_info.timezone && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                        <MapPin className="h-4 w-4" />
+                        Address/Timezone
+                      </label>
+                      <p className="text-sm font-medium mt-1">{tutor.online_tutoring_info.timezone}</p>
+                    </div>
+                  )}
+                  {tutor.online_tutoring_info.hourly_rate !== undefined && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                        <DollarSign className="h-4 w-4" />
+                        Hourly Rate
+                      </label>
+                      <p className="text-sm font-medium mt-1">${tutor.online_tutoring_info.hourly_rate}/hour</p>
+                    </div>
+                  )}
+                  {tutor.online_tutoring_info.years_of_experience !== undefined && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                        <Briefcase className="h-4 w-4" />
+                        Years of Experience
+                      </label>
+                      <p className="text-sm font-medium mt-1">{tutor.online_tutoring_info.years_of_experience} years</p>
+                    </div>
+                  )}
+                  {tutor.online_tutoring_info.max_sessions_per_day !== undefined && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                        <Calendar className="h-4 w-4" />
+                        Max Sessions Per Day
+                      </label>
+                      <p className="text-sm font-medium mt-1">{tutor.online_tutoring_info.max_sessions_per_day}</p>
+                    </div>
+                  )}
+                  {tutor.online_tutoring_info.min_time_between_sessions !== undefined && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                        <Clock className="h-4 w-4" />
+                        Min Time Between Sessions (minutes)
+                      </label>
+                      <p className="text-sm font-medium mt-1">{tutor.online_tutoring_info.min_time_between_sessions}</p>
+                    </div>
+                  )}
+                  {tutor.online_tutoring_info.possible_session_durations && Array.isArray(tutor.online_tutoring_info.possible_session_durations) && tutor.online_tutoring_info.possible_session_durations.length > 0 && (
+                    <div>
+                      <label className="text-sm font-medium text-muted-foreground flex items-center gap-1">
+                        <Clock className="h-4 w-4" />
+                        Possible Session Durations (minutes)
+                      </label>
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {tutor.online_tutoring_info.possible_session_durations.map((duration: number, idx: number) => (
+                          <Badge key={idx} variant="outline">
+                            {duration} min
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+                {tutor.online_tutoring_info.availability && (
+                  <div className="mt-4 pt-4 border-t">
+                    <label className="text-sm font-medium text-muted-foreground flex items-center gap-1 mb-2">
+                      <Calendar className="h-4 w-4" />
+                      Availability
+                    </label>
+                    <div className="space-y-2">
+                      {(['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'] as const).map((day) => {
+                        const dayAvailability = tutor.online_tutoring_info?.availability?.[day];
+                        if (!dayAvailability || !Array.isArray(dayAvailability) || dayAvailability.length === 0) {
+                          return null;
+                        }
+                        return (
+                          <div key={day} className="text-sm">
+                            <span className="font-medium capitalize">{day}:</span>
+                            <div className="ml-4 mt-1 space-y-1">
+                              {dayAvailability.map((slot: { start: string; end: string }, idx: number) => (
+                                <div key={idx} className="text-muted-foreground">
+                                  {slot.start} - {slot.end}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           )}

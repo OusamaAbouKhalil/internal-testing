@@ -48,6 +48,11 @@ export interface Student {
     sign_in_method?: 'manual' | 'facebook' | 'google' | 'apple';
     sign_in_methods?: ('manual' | 'facebook' | 'google' | 'apple')[]; // Multiple sign-in methods supported
     spend_amount?: number;
+    app_ratings?: {
+      rating: number;
+      review?: string;
+      created_at: any;
+    }[];
   }
   
 // Enums for student attributes

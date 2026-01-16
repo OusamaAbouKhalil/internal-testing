@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { adminDb } from '@/config/firebase-admin';
+import * as admin from 'firebase-admin';
 import { randomUUID } from 'crypto';
 // Removed pricing-utils import - no longer using multiplier calculations
 
@@ -38,6 +39,9 @@ export async function POST(
         break;
       case 'complete':
         await completeRequest(requestId, data.feedback);
+        break;
+      case 'transfer_request':
+        await transferRequest(requestId, data.newTutorId, data.newTutorNickname);
         break;
       default:
         return NextResponse.json(
@@ -454,6 +458,184 @@ async function addOngoingMessageToChat(
     last_message_at: ongoingMessageTime,
     updated_at: ongoingMessageTime
   });
+}
+
+async function transferRequest(requestId: string, newTutorId: string, newTutorNickname: string) {
+  if (!newTutorId) throw new Error("New Tutor ID is required");
+
+  const requestRef = adminDb.collection('requests').doc(requestId);
+  const requestDoc = await requestRef.get();
+  
+  if (!requestDoc.exists) throw new Error("Request not found");
+  
+  const requestData = requestDoc.data();
+  const oldTutorId = requestData?.tutor_id;
+  const studentId = requestData?.student_id;
+  
+  // Preserve price
+  const tutorPrice = requestData?.tutor_price;
+  const studentPrice = requestData?.student_price;
+
+  const now = new Date();
+
+  // 1. Update Request with New Tutor
+  await requestRef.update({
+    tutor_id: newTutorId,
+    tutor_nickname: newTutorNickname || null,
+    updated_at: now
+  });
+
+  // 2. Create Tutor Offer for New Tutor
+  if (tutorPrice) {
+    const newOfferRef = requestRef.collection('tutor_offers').doc(newTutorId);
+    await newOfferRef.set({
+      tutor_id: newTutorId,
+      request_id: requestId,
+      tutor_price: tutorPrice,
+      price: studentPrice || tutorPrice,
+      status: 'accepted',
+      cancel_reason: null,
+      created_at: now,
+      updated_at: now
+    });
+  }
+
+  // 3. Handle Chat Transfer Messages
+  if (studentId) {
+    // A. OLD CHAT - Send REQUEST_TRANSFERRED
+    if (oldTutorId) {
+      const oldChatQuery = await adminDb.collection('request_chats')
+        .where('request_id', '==', requestId)
+        .where('tutor_id', '==', oldTutorId)
+        .limit(1)
+        .get();
+
+      if (!oldChatQuery.empty) {
+        const oldChatDoc = oldChatQuery.docs[0];
+        // We need to provide the NEW Chat ID so the user can navigate.
+        // We will generate the New Chat ID deterministically or ahead of time.
+        // Let's create the New Chat first to get its ID.
+      }
+    }
+
+    // B. NEW CHAT - Create/Get and Send Messages
+    // Create new chat room for new tutor
+    const newChatId = randomUUID(); // or check existence first
+    let finalNewChatId = newChatId;
+
+    const newChatQuery = await adminDb.collection('request_chats')
+      .where('request_id', '==', requestId)
+      .where('tutor_id', '==', newTutorId)
+      .limit(1)
+      .get();
+    
+    let newChatRef;
+
+    if (!newChatQuery.empty) {
+      newChatRef = newChatQuery.docs[0].ref;
+      finalNewChatId = newChatQuery.docs[0].data().chat_id || newChatQuery.docs[0].id;
+      await newChatRef.update({ updated_at: now });
+    } else {
+      newChatRef = adminDb.collection('request_chats').doc(newChatId);
+      await newChatRef.set({
+        chat_id: newChatId,
+        request_id: requestId,
+        student_id: studentId,
+        tutor_id: newTutorId,
+        created_at: now,
+        updated_at: now,
+        unread_count_student: 0,
+        unread_count_tutor: 0,
+      });
+    }
+
+    // Message 1: Tutor Selected Transferred
+    const msg1Ref = newChatRef.collection('messages').doc();
+    await msg1Ref.set({
+      message: 'Tutor selected (Transferred)',
+      message_type: 'tutor_selected_transferred', // snake_case usually matches enum in Dart if normalized
+      sender_id: 'admin', // System message
+      sender_type: 'admin',
+      created_at: now,
+      updated_at: now,
+      seen: false
+    });
+
+    // Message 2: Work in progress
+    const msg2Ref = newChatRef.collection('messages').doc();
+    // consistent timestamp slightly after
+    const now2 = new Date(now.getTime() + 100); 
+    await msg2Ref.set({
+      message: 'Your tutor is working on your request.',
+      message_type: 'work_in_progress',
+      sender_id: 'admin',
+      sender_type: 'admin',
+      created_at: now2,
+      updated_at: now2,
+      seen: false
+    });
+
+    await newChatRef.update({
+      last_message: 'Your tutor is working on your request.',
+      last_message_type: 'work_in_progress',
+      last_message_at: now2,
+      updated_at: now2
+    });
+
+    // C. Back to OLD CHAT - Send Transfer Link
+     if (oldTutorId) {
+      const oldChatQuery = await adminDb.collection('request_chats')
+        .where('request_id', '==', requestId)
+        .where('tutor_id', '==', oldTutorId)
+        .limit(1)
+        .get();
+
+      if (!oldChatQuery.empty) {
+        const oldChatDoc = oldChatQuery.docs[0];
+        const msgRef = oldChatDoc.ref.collection('messages').doc();
+        
+        // We include the new chat ID in the message content or structure
+        // The mobile app will need to parse this or use specific field.
+        // For simplicity, we'll put just the text, but the TYPE triggers the button.
+        // The button needs to know where to go. We can rely on the app fetching "CURRENT REQUEST TUTOR" 
+        // OR we can put the new chat ID in the message.
+        // Let's put it in the message text as a hidden field or just assume the app knows:
+        // "Request transferred. Your request was transferred to another tutor."
+        
+        await msgRef.set({
+          message: `Request transferred. Your request was transferred to another tutor.|${finalNewChatId}`, // Hacky but effective: Pipe + ID
+          message_type: 'request_transferred',
+          sender_id: 'admin',
+          sender_type: 'admin', // Or student? "only for student". Admin sending to student.
+          created_at: now,
+          updated_at: now,
+          seen: false
+        });
+
+        await oldChatDoc.ref.update({
+          last_message: 'Request transferred',
+          last_message_type: 'request_transferred',
+          last_message_at: now,
+          updated_at: now
+        });
+      }
+    }
+
+    // 4. Send Notification to Student
+    await adminDb.collection('notifications').add({
+      title: 'Request Transferred',
+      body: 'Your request was transferred to another tutor.',
+      type: 'NEWMESSAGE',
+      userType: 'STUDENT',
+      requestId: requestId,
+      roomId: finalNewChatId,
+      studentId: studentId,
+      requestType: requestData?.assistance_type || requestData?.request_type || 'ONLINE',
+      seen: false,
+      createdAt: now,
+      updatedAt: now
+    });
+  }
 }
 
 async function assignStudent(requestId: string, studentId: string, studentPrice: string) {

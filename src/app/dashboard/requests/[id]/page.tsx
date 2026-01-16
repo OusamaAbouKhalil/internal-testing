@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import { useRequestManagementStore } from '@/stores/request-management-store';
 import { Request } from '@/types/request';
 import { getRequestTypeLabel } from '@/types/request';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -34,6 +34,8 @@ export default function RequestDetailPage() {
     error,
     changeRequestStatus,
     assignTutor,
+    transferRequest,
+    updateRequest,
     setTutorPrice,
     setStudentPrice,
     setMinPrice,
@@ -197,6 +199,29 @@ export default function RequestDetailPage() {
     }
   };
 
+  const handleTransferRequest = async (tutorId: string, tutorNickname: string, tutorPrice: string, studentPrice?: string) => {
+    if (!request) return;
+    
+    try {
+      // 1. Update prices first so transfer logic picks them up from DB
+      const updates: any = {};
+      if (tutorPrice && tutorPrice !== request.tutor_price) updates.tutor_price = tutorPrice;
+      if (studentPrice && studentPrice !== request.student_price) updates.student_price = studentPrice;
+      
+      if (Object.keys(updates).length > 0) {
+          await updateRequest(request.id, updates);
+      }
+      
+      // 2. Perform Transfer
+      await transferRequest(request.id, tutorId, tutorNickname);
+      
+      // 3. Refresh
+      await refreshRequest();
+    } catch (error) {
+      console.error('Error transferring request:', error);
+    }
+  };
+
   const handleSetMinPrice = async (minPrice: string) => {
     if (!request) return;
     
@@ -340,45 +365,71 @@ export default function RequestDetailPage() {
       {/* Main Content */}
       <Card>
         <CardContent className="p-6">
-          <Tabs value={selectedTab} onValueChange={setSelectedTab}>
-            <TabsList className="grid w-full grid-cols-4">
-              <TabsTrigger value="details">Details</TabsTrigger>
-              <TabsTrigger value="status">Status</TabsTrigger>
-              <TabsTrigger value="assignment">Assignment</TabsTrigger>
-              <TabsTrigger value="offers">Tutor Offers</TabsTrigger>
-            </TabsList>
-            
-            <TabsContent value="details" className="space-y-4 mt-6">
-              <RequestDetails request={request} />
-            </TabsContent>
-            
-            <TabsContent value="status" className="space-y-4 mt-6">
-              <StatusManagement 
-                request={request} 
-                onStatusChange={handleStatusChange}
-                loading={loading}
-              />
-            </TabsContent>
-            
-            <TabsContent value="assignment" className="space-y-4 mt-6">
-              <AssignmentManagement 
-                request={request}
-                onAssignTutor={handleAssignTutor}
-                onSetMinPrice={handleSetMinPrice}
-                loading={loading}
-              />
-            </TabsContent>
-            
-            <TabsContent value="offers" className="space-y-4 mt-6">
-              <TutorOffersManagement 
-                request={request}
-                offers={tutorOffers}
-                loading={loading}
-              />
-            </TabsContent>
-          </Tabs>
-        </CardContent>
-      </Card>
+            {/* Compute status helper */}
+            {(() => {
+              const isOngoing = request.request_status?.toLowerCase() === 'ongoing';
+              
+              return (
+                <Tabs value={selectedTab} onValueChange={setSelectedTab}>
+                  <TabsList className="grid w-full grid-cols-4">
+                    <TabsTrigger value="details">Details</TabsTrigger>
+                    <TabsTrigger value="status">Status</TabsTrigger>
+                    {isOngoing ? (
+                      <TabsTrigger value="transfer">Transfer Tutor</TabsTrigger>
+                    ) : (
+                      <TabsTrigger value="assignment">Assignment</TabsTrigger>
+                    )}
+                    <TabsTrigger value="offers">Tutor Offers</TabsTrigger>
+                  </TabsList>
+                  
+                  <TabsContent value="details" className="space-y-4 mt-6">
+                    <RequestDetails request={request} />
+                  </TabsContent>
+                  
+                  <TabsContent value="status" className="space-y-4 mt-6">
+                    <StatusManagement 
+                      request={request} 
+                      onStatusChange={handleStatusChange}
+                      loading={loading}
+                    />
+                  </TabsContent>
+                  
+                  {isOngoing ? (
+                    <TabsContent value="transfer" className="space-y-4 mt-6">
+                      <AssignmentManagement 
+                        request={request}
+                        onAssignTutor={handleAssignTutor}
+                        onTransferRequest={handleTransferRequest}
+                        onSetMinPrice={handleSetMinPrice}
+                        loading={loading}
+                        isTransferMode={true}
+                      />
+                    </TabsContent>
+                  ) : (
+                    <TabsContent value="assignment" className="space-y-4 mt-6">
+                      <AssignmentManagement 
+                        request={request}
+                        onAssignTutor={handleAssignTutor}
+                        onTransferRequest={handleTransferRequest}
+                        onSetMinPrice={handleSetMinPrice}
+                        loading={loading}
+                        isTransferMode={false}
+                      />
+                    </TabsContent>
+                  )}
+                  
+                  <TabsContent value="offers" className="space-y-4 mt-6">
+                    <TutorOffersManagement 
+                      request={request}
+                      offers={tutorOffers}
+                      loading={loading}
+                    />
+                  </TabsContent>
+                </Tabs>
+              );
+            })()}
+          </CardContent>
+        </Card>
 
       {/* Chat Dialog */}
       <ChatDialog

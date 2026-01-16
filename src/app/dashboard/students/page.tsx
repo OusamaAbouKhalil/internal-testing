@@ -757,17 +757,27 @@ export default function StudentsPage() {
                     </div>
                   )}
                   
-                  {student.rating !== undefined && student.rating > 0 && (
-                    <div>
-                      <h4 className="font-medium text-sm text-muted-foreground flex items-center gap-1">
-                        <Star className="h-3 w-3" />
-                        Rating
-                      </h4>
-                      <p className="text-sm font-medium text-yellow-600">
-                        {student.rating.toFixed(1)} ⭐
-                      </p>
-                    </div>
-                  )}
+                  {(() => {
+                    const appRatings = student.app_ratings || [];
+                    const displayRating = appRatings.length > 0 
+                      ? appRatings.reduce((acc, r) => acc + r.rating, 0) / appRatings.length
+                      : (student.rating || 0);
+
+                    if (displayRating > 0) {
+                      return (
+                        <div>
+                          <h4 className="font-medium text-sm text-muted-foreground flex items-center gap-1">
+                            <Star className="h-3 w-3" />
+                            Rating
+                          </h4>
+                          <p className="text-sm font-medium text-yellow-600">
+                            {displayRating.toFixed(1)} ⭐
+                          </p>
+                        </div>
+                      );
+                    }
+                    return null;
+                  })()}
                   
                   {student.nationality && (
                     <div>

@@ -43,7 +43,10 @@ import {
   Columns3,
   Columns4,
   MessageCircle,
-  ExternalLink
+  ExternalLink,
+  AlertTriangle,
+  FileText,
+  Download
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useFirebaseAuthStore } from '@/stores/firebase-auth-store';
@@ -197,6 +200,305 @@ function ChatButton({ request }: { request: Request }) {
   );
 }
 
+function ReportDetailsButton({ requestId }: { requestId: string }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [reportData, setReportData] = useState<any | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  // Fetch report details when dialog opens
+  useEffect(() => {
+    if (isOpen && !reportData && !loading) {
+      setLoading(true);
+      
+      const fetchReportDetails = async () => {
+        try {
+          const response = await fetch(`/api/requests/${requestId}/report`);
+          const data = await response.json();
+          if (data?.success && data?.report) {
+            setReportData(data.report);
+          }
+        } catch (error) {
+          console.error('Error fetching report details:', error);
+        } finally {
+          setLoading(false);
+        }
+      };
+      
+      fetchReportDetails();
+    }
+  }, [isOpen, requestId, reportData, loading]);
+
+  // Helper function to check if a file is an image
+  const isImageFile = (path: string): boolean => {
+    const extension = path.split('.').pop()?.toLowerCase();
+    return ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'].includes(extension || '');
+  };
+
+  // Helper function to get file name from path
+  const getFileName = (path: string): string => {
+    return path.split('/').pop() || 'File';
+  };
+
+  // Component to render a file with loading state
+  const FileItem = ({ path, alt, index }: { path: string; alt: string; index: number }) => {
+    const [imageLoading, setImageLoading] = useState(true);
+    const [fileLoading, setFileLoading] = useState(true);
+    const fileUrl = path.startsWith('http') 
+      ? path 
+      : `https://oureasygamestoreage.nyc3.digitaloceanspaces.com${path.startsWith('/') ? path : '/' + path}`;
+    const fileName = getFileName(path);
+    const isImage = isImageFile(path);
+
+    // For files, set loading to false after a short delay
+    useEffect(() => {
+      if (!isImage && fileLoading) {
+        const timer = setTimeout(() => {
+          setFileLoading(false);
+        }, 500);
+        return () => clearTimeout(timer);
+      }
+    }, [isImage, fileLoading]);
+
+    if (isImage) {
+      // Render as image with loading effect
+      return (
+        <a
+          key={index}
+          href={fileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="relative group"
+        >
+          {imageLoading && (
+            <div className="absolute inset-0 bg-gradient-to-r from-[#D040C9]/20 via-[#D040C9]/10 to-[#D040C9]/20 animate-pulse rounded-md flex items-center justify-center">
+              <div className="w-8 h-8 border-4 border-[#D040C9] border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          )}
+          <img
+            src={fileUrl}
+            alt={alt}
+            className={`w-full h-32 object-cover rounded-md border border-gray-200 hover:border-[#D040C9] transition-all cursor-pointer ${
+              imageLoading ? 'opacity-0' : 'opacity-100'
+            }`}
+            onLoad={() => setImageLoading(false)}
+            onError={(e) => {
+              setImageLoading(false);
+              (e.target as HTMLImageElement).src = '/placeholder-image.png';
+            }}
+          />
+          <div className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors rounded-md flex items-center justify-center opacity-0 group-hover:opacity-100">
+            <ExternalLink className="h-5 w-5 text-white" />
+          </div>
+        </a>
+      );
+    } else {
+      // Render as file with icon and loading effect
+      return (
+        <a
+          key={index}
+          href={fileUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          download
+          className="relative flex flex-col items-center justify-center p-4 border border-gray-200 rounded-md hover:border-[#D040C9] hover:bg-[#D040C9]/5 transition-all cursor-pointer group"
+          style={{
+            boxShadow: fileLoading ? 'none' : '0 0 10px 2px rgba(208, 64, 201, 0.1)',
+          }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.boxShadow = '0 0 15px 3px rgba(208, 64, 201, 0.2)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.boxShadow = fileLoading ? 'none' : '0 0 10px 2px rgba(208, 64, 201, 0.1)';
+          }}
+        >
+          {fileLoading && (
+            <div className="absolute inset-0 bg-gradient-to-r from-[#D040C9]/20 via-[#D040C9]/10 to-[#D040C9]/20 animate-pulse rounded-md flex items-center justify-center">
+              <div className="w-8 h-8 border-4 border-[#D040C9] border-t-transparent rounded-full animate-spin"></div>
+            </div>
+          )}
+          <FileText 
+            className={`h-12 w-12 mb-2 transition-all ${
+              fileLoading ? 'text-gray-300' : 'text-[#D040C9] group-hover:text-[#B836A8]'
+            }`}
+            style={{ 
+              filter: fileLoading ? 'none' : 'drop-shadow(0 0 4px rgba(208, 64, 201, 0.3))'
+            }}
+          />
+          <span 
+            className={`text-xs text-center truncate w-full px-1 transition-colors ${
+              fileLoading ? 'text-gray-400' : 'text-gray-600 group-hover:text-[#D040C9]'
+            }`}
+            title={fileName}
+          >
+            {fileName}
+          </span>
+          <Download 
+            className={`h-4 w-4 mt-1 transition-all ${
+              fileLoading 
+                ? 'opacity-0 text-gray-400' 
+                : 'opacity-0 group-hover:opacity-100 text-[#D040C9]'
+            }`}
+          />
+        </a>
+      );
+    }
+  };
+
+  return (
+    <>
+      <Button
+        variant="ghost"
+        size="sm"
+        onClick={() => setIsOpen(true)}
+        className="h-8 w-8 p-0"
+        style={{ color: '#D040C9' }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.color = '#B836A8';
+          e.currentTarget.style.backgroundColor = 'rgba(208, 64, 201, 0.1)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.color = '#D040C9';
+          e.currentTarget.style.backgroundColor = 'transparent';
+        }}
+        title="View issue report details"
+      >
+        <AlertTriangle className="h-5 w-5" style={{ fill: '#D040C9', color: '#D040C9' }} />
+      </Button>
+
+      <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <DialogContent className="sm:max-w-[700px] max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" style={{ color: '#D040C9', fill: '#D040C9' }} />
+              Issue Report Details
+            </DialogTitle>
+          </DialogHeader>
+          {loading ? (
+            <div className="py-6"><LoadingSpinner /></div>
+          ) : reportData ? (
+            <div className="space-y-4">
+              {reportData.created_at && (
+                <div className="text-sm text-muted-foreground" suppressHydrationWarning>
+                  Reported on: {(() => {
+                    try {
+                      const date = new Date(reportData.created_at);
+                      return isNaN(date.getTime()) 
+                        ? reportData.created_at 
+                        : format(date, 'PPpp');
+                    } catch {
+                      return reportData.created_at;
+                    }
+                  })()}
+                </div>
+              )}
+
+              {reportData.quality && reportData.quality.length > 0 && (
+                <div>
+                  <Label className="text-sm font-semibold">Quality of Work Issues:</Label>
+                  <ul className="mt-2 space-y-1">
+                    {reportData.quality.map((issue: string, index: number) => (
+                      <li key={index} className="text-sm flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <span>{issue}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {reportData.relevance && reportData.relevance.length > 0 && (
+                <div>
+                  <Label className="text-sm font-semibold">Relevance Issues:</Label>
+                  <ul className="mt-2 space-y-1">
+                    {reportData.relevance.map((issue: string, index: number) => (
+                      <li key={index} className="text-sm flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <span>{issue}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {reportData.communication && reportData.communication.length > 0 && (
+                <div>
+                  <Label className="text-sm font-semibold">Communication Issues:</Label>
+                  <ul className="mt-2 space-y-1">
+                    {reportData.communication.map((issue: string, index: number) => (
+                      <li key={index} className="text-sm flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <span>{issue}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {reportData.results && reportData.results.length > 0 && (
+                <div>
+                  <Label className="text-sm font-semibold">Results Issues:</Label>
+                  <ul className="mt-2 space-y-1">
+                    {reportData.results.map((issue: string, index: number) => (
+                      <li key={index} className="text-sm flex items-start gap-2">
+                        <span className="text-primary mt-1">•</span>
+                        <span>{issue}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {(reportData.grades && reportData.grades.length > 0) ||
+               (reportData.averages && reportData.averages.length > 0) ||
+               (reportData.answers && reportData.answers.length > 0) ? (
+                <div>
+                  <Label className="text-sm font-semibold">Supporting Documents:</Label>
+                  <div className="mt-2 space-y-4">
+                    {reportData.grades && reportData.grades.length > 0 && (
+                      <div>
+                        <span className="text-xs text-muted-foreground font-medium">Official Grades ({reportData.grades.length}):</span>
+                        <div className="mt-2 grid grid-cols-2 md:grid-cols-3 gap-2">
+                          {reportData.grades.map((path: string, index: number) => (
+                            <FileItem key={index} path={path} alt={`Official Grade ${index + 1}`} index={index} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {reportData.averages && reportData.averages.length > 0 && (
+                      <div>
+                        <span className="text-xs text-muted-foreground font-medium">Class Averages ({reportData.averages.length}):</span>
+                        <div className="mt-2 grid grid-cols-2 md:grid-cols-3 gap-2">
+                          {reportData.averages.map((path: string, index: number) => (
+                            <FileItem key={index} path={path} alt={`Class Average ${index + 1}`} index={index} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {reportData.answers && reportData.answers.length > 0 && (
+                      <div>
+                        <span className="text-xs text-muted-foreground font-medium">Exam Answers ({reportData.answers.length}):</span>
+                        <div className="mt-2 grid grid-cols-2 md:grid-cols-3 gap-2">
+                          {reportData.answers.map((path: string, index: number) => (
+                            <FileItem key={index} path={path} alt={`Exam Answer ${index + 1}`} index={index} />
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <div className="py-4 text-sm text-muted-foreground">
+              No report details found.
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
+
 function RequestCard({ request }: { request: Request }) {
   const { hasPermission } = useFirebaseAuthStore();
 	const formatDate = (value: any) => {
@@ -314,10 +616,50 @@ function RequestCard({ request }: { request: Request }) {
     }
   };
 
+  const hasIssueReported = request?.issue_reported === "1";
+  
+  // Normalize cancel reason
+  const normalizedCancelReason = request.cancel_reason || request.cancelReason;
+  
+  // Use the new explicit flag 'tutor_withdrew' OR fallback to the explicit 'WITHDRAW' reason logic if flag not present yet
+  const isTutorWithdrawn = (request.request_status === 'ONGOING' && normalizedCancelReason === 'WITHDRAW') || 
+    request.tutor_withdrew === '1' || 
+    request.tutor_withdrew === true || 
+    // @ts-ignore - handling potential number type from raw Firestore data
+    request.tutor_withdrew === 1;
+  
+  // Check if request was cancelled after payment
+  const isCancelledAfterPayment = request.request_status?.toLowerCase() === 'cancelled' && 
+    (request.is_paid === '1' || String(request.is_paid) === '1' || request.paid === '1' || String(request.paid) === '1');
+  
+  console.log(`[RequestCard Debug] ID: ${request.id}, Status: ${request.request_status}, TutorWithdrew: ${request.tutor_withdrew}, CancelReason: ${normalizedCancelReason}`);
+
   return (
     <Card 
       id={`request-${request.id}`}
-      className="hover:shadow-md transition-shadow cursor-pointer min-w-0"
+      className={`hover:shadow-md transition-all cursor-pointer min-w-0 ${
+        hasIssueReported || isTutorWithdrawn || isCancelledAfterPayment
+          ? 'ring-2 ring-offset-2 shadow-lg' 
+          : ''
+      }`}
+      style={
+        hasIssueReported ? {
+          boxShadow: '0 0 20px 5px rgba(208, 64, 201, 0.4), 0 10px 15px -3px rgba(208, 64, 201, 0.3), 0 4px 6px -2px rgba(208, 64, 201, 0.2), 0 0 0 2px rgba(208, 64, 201, 0.8)',
+          borderColor: '#D040C9',
+          borderWidth: '2px',
+          '--tw-ring-color': '#D040C9'
+        } as React.CSSProperties : isTutorWithdrawn ? {
+          boxShadow: '0 0 20px 5px rgba(239, 68, 68, 0.4), 0 10px 15px -3px rgba(239, 68, 68, 0.3), 0 4px 6px -2px rgba(239, 68, 68, 0.2), 0 0 0 2px rgba(239, 68, 68, 0.8)',
+          borderColor: '#EF4444',
+          borderWidth: '2px',
+          '--tw-ring-color': '#EF4444'
+        } as React.CSSProperties : isCancelledAfterPayment ? {
+          boxShadow: '0 0 20px 5px rgba(239, 68, 68, 0.4), 0 10px 15px -3px rgba(239, 68, 68, 0.3), 0 4px 6px -2px rgba(239, 68, 68, 0.2), 0 0 0 2px rgba(239, 68, 68, 0.8)',
+          borderColor: '#EF4444',
+          borderWidth: '2px',
+          '--tw-ring-color': '#EF4444'
+        } as React.CSSProperties: undefined
+      }
     >
       <CardHeader className="pb-3">
         <div className="flex justify-between items-start gap-2">
@@ -331,6 +673,7 @@ function RequestCard({ request }: { request: Request }) {
             </a>
           </CardTitle>
           <div className="flex items-center gap-1 flex-shrink-0">
+            {hasIssueReported && <ReportDetailsButton requestId={request.id} />}
             <Button
               variant="ghost"
               size="sm"
@@ -351,6 +694,49 @@ function RequestCard({ request }: { request: Request }) {
           <Badge className={`text-xs ${getRequestStatusColor(request.request_status)}`}>
             {getRequestStatusLabel(request.request_status)}
           </Badge>
+          {isTutorWithdrawn && (
+            <Badge variant="destructive" className="text-xs">
+              {request.tutor_withdrew_nickname 
+                ? `${request.tutor_withdrew_nickname} Withdrew` 
+                : request.tutor_withdrew_id 
+                  ? `Tutor (${request.tutor_withdrew_id}) Withdrew` 
+                  : 'Tutor Withdrew'
+              }
+            </Badge>
+          )}
+          {request.has_agreed_price && (
+            <Badge 
+              variant="outline" 
+              className="text-xs border-orange-500 text-orange-700 bg-orange-50"
+              title="Agreed price has been set for this transferred request"
+            >
+              Agreed Price Set
+            </Badge>
+          )}
+          {hasIssueReported && (
+            <Badge 
+              variant="destructive" 
+              className="text-xs text-white"
+              style={{ backgroundColor: '#D040C9' }}
+              onMouseEnter={(e) => {
+                e.currentTarget.style.backgroundColor = '#B836A8';
+              }}
+              onMouseLeave={(e) => {
+                e.currentTarget.style.backgroundColor = '#D040C9';
+              }}
+            >
+              <AlertTriangle className="h-3 w-3 mr-1 fill-white" />
+              Issue Reported
+            </Badge>
+          )}
+          {isCancelledAfterPayment && (
+            <Badge 
+              variant="destructive" 
+              className="text-xs"
+            >
+              Cancelled After Payment
+            </Badge>
+          )}
           {/* Student quick view */}
           <StudentInfoButton studentId={request.student_id} />
         </div>
@@ -358,10 +744,10 @@ function RequestCard({ request }: { request: Request }) {
       <CardContent className="space-y-3">
         <div className="space-y-2">
 
-          {request.cancel_reason && (
+          {normalizedCancelReason && (
             <div className="flex justify-between text-sm gap-2">
               <span className="text-muted-foreground flex-shrink-0">Cancel Reason:</span>
-              <span className="font-medium text-right ">{request.cancel_reason}</span>
+              <span className="font-medium text-right ">{normalizedCancelReason}</span>
             </div>
           )}
 
@@ -484,7 +870,8 @@ function RequestActions({ request: initialRequest }: { request: Request }) {
     fetchTutorOffers,
     tutorOffers,
     loading,
-    updateRequest
+    updateRequest,
+    transferRequest
   } = useRequestManagementStore();
 
   // Get the latest request from the store to ensure we have the most up-to-date data
@@ -514,6 +901,25 @@ function RequestActions({ request: initialRequest }: { request: Request }) {
       // The store will optimistically update, so the request prop will be updated automatically
     } catch (error) {
       console.error('Error setting minimum price:', error);
+    }
+  };
+
+  const handleTransferRequest = async (tutorId: string, tutorNickname: string, tutorPrice: string, studentPrice?: string) => {
+    try {
+      // 1. Update prices first so transfer logic picks them up from DB
+      const updates: any = {};
+      if (tutorPrice && tutorPrice !== request.tutor_price) updates.tutor_price = tutorPrice;
+      if (studentPrice && studentPrice !== request.student_price) updates.student_price = studentPrice;
+      
+      if (Object.keys(updates).length > 0) {
+          await updateRequest(request.id, updates);
+      }
+      
+      // 2. Perform Transfer
+      await transferRequest(request.id, tutorId, tutorNickname);
+      setIsOpen(false);
+    } catch (error) {
+      console.error('Error transferring request:', error);
     }
   };
 
@@ -594,6 +1000,7 @@ function RequestActions({ request: initialRequest }: { request: Request }) {
             <AssignmentManagement 
               request={request}
               onAssignTutor={handleAssignTutor}
+              onTransferRequest={handleTransferRequest}
               onSetMinPrice={handleSetMinPrice}
               loading={loading}
             />

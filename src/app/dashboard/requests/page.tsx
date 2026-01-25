@@ -1295,6 +1295,13 @@ export default function RequestsPage() {
               <Columns4 className="h-4 w-4" />
             </Button>
           </div>
+          <Button 
+            variant="outline"
+            onClick={() => router.push('/dashboard/support/chat-rooms')}
+          >
+            <MessageCircle className="h-4 w-4 mr-2" />
+            Chat Rooms
+          </Button>
           <Button onClick={() => setIsCreateDialogOpen(true)}>
             <Plus className="h-4 w-4 mr-2" />
             Create Request

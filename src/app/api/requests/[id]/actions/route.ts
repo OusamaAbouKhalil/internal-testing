@@ -91,8 +91,10 @@ async function changeRequestStatus(requestId: string, status: string, reason?: s
       const requestData = requestDoc.data();
       const studentId = requestData?.student_id;
       const tutorId = requestData?.tutor_id;
+      const country = requestData?.country || '';
+      const isLebanon = country.toUpperCase() === 'LEBANON';
       
-      // Get invoice amount from tutor_offers
+      // Get invoice amount from tutor_offers and calculate student price/tax/total
       if (tutorId) {
         const tutorOfferDoc = await adminDb
           .collection('requests')
@@ -104,6 +106,54 @@ async function changeRequestStatus(requestId: string, status: string, reason?: s
         if (tutorOfferDoc.exists) {
           const tutorOfferData = tutorOfferDoc.data();
           const invoiceAmount = tutorOfferData?.price || tutorOfferData?.tutor_price || null;
+          
+          // Calculate student_price, student_tax, and student_total (matching Flutter app logic)
+          // Priority: Use existing student_price if available, otherwise use invoice amount from tutor_offers
+          let basePrice = parseFloat(requestData?.student_price || '0');
+          
+          // If no existing student_price, use invoice amount from tutor_offers
+          if (basePrice === 0 && invoiceAmount) {
+            basePrice = parseFloat(invoiceAmount.toString());
+          }
+          
+          // If still no price, try to get from tutor_price and calculate with multiplier
+          if (basePrice === 0) {
+            const tutorPrice = parseFloat(tutorOfferData?.tutor_price || '0');
+            if (tutorPrice > 0) {
+              // Calculate student price: tutor_price × multiplier (2 for Lebanon, 3 for others)
+              const multiplier = isLebanon ? 2 : 3;
+              basePrice = tutorPrice * multiplier;
+            }
+          }
+          
+          if (basePrice > 0) {
+            // Check if there's a promo code discount applied (matching Flutter logic)
+            // The discount_amount field contains the discount amount that was already applied
+            const discountAmount = parseFloat(requestData?.discount_amount || '0');
+            const priceAfterDiscount = discountAmount > 0 ? basePrice - discountAmount : basePrice;
+            
+            // Calculate tax: 5% for Lebanon, 8% (Stripe fee) for others
+            // Tax is calculated on the discounted price (matching Flutter app logic)
+            const taxRate = isLebanon ? 0.05 : 0.08;
+            const studentTax = priceAfterDiscount * taxRate;
+            const studentTotal = priceAfterDiscount + studentTax;
+            
+            // Set student price (after discount), tax, and total (matching Flutter app field names)
+            updateData.student_price = priceAfterDiscount.toFixed(2);
+            updateData.student_tax = studentTax.toFixed(2);
+            updateData.student_total = studentTotal.toFixed(2);
+            
+            console.log('💰 Calculated invoice values:', {
+              basePrice: basePrice.toFixed(2),
+              discountAmount: discountAmount.toFixed(2),
+              student_price: updateData.student_price,
+              student_tax: updateData.student_tax,
+              student_total: updateData.student_total,
+              country,
+              isLebanon,
+              taxRate: `${(taxRate * 100).toFixed(0)}%`
+            });
+          }
           
           // Set invoice fields
           const now = new Date();
@@ -117,6 +167,33 @@ async function changeRequestStatus(requestId: string, status: string, reason?: s
           updateData.invoice_id = null;
           updateData.invoice_created_at = null;
           updateData.invoice_updated_at = null;
+        }
+      } else {
+        // If no tutor_id, try to use existing student_price if available
+        const existingStudentPrice = parseFloat(requestData?.student_price || '0');
+        if (existingStudentPrice > 0) {
+          // Check if there's a promo code discount applied
+          const discountAmount = parseFloat(requestData?.discount_amount || '0');
+          const priceAfterDiscount = discountAmount > 0 ? existingStudentPrice - discountAmount : existingStudentPrice;
+          
+          const taxRate = isLebanon ? 0.05 : 0.08;
+          const studentTax = priceAfterDiscount * taxRate;
+          const studentTotal = priceAfterDiscount + studentTax;
+          
+          updateData.student_price = priceAfterDiscount.toFixed(2);
+          updateData.student_tax = studentTax.toFixed(2);
+          updateData.student_total = studentTotal.toFixed(2);
+          
+          console.log('💰 Calculated invoice values (no tutor offer):', {
+            basePrice: existingStudentPrice.toFixed(2),
+            discountAmount: discountAmount.toFixed(2),
+            student_price: updateData.student_price,
+            student_tax: updateData.student_tax,
+            student_total: updateData.student_total,
+            country,
+            isLebanon,
+            taxRate: `${(taxRate * 100).toFixed(0)}%`
+          });
         }
       }
       

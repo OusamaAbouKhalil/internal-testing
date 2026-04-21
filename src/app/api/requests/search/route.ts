@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getAlgoliaClient, getRequestsIndexName } from '@/config/algolia';
 import { adminDb } from '@/config/firebase-admin';
+import { enrichClassParticipantSummaries } from '@/lib/enrich-class-request';
 
 type SearchBody = {
   query?: string;
@@ -137,6 +138,13 @@ export async function POST(request: Request) {
           'tutor_withdrew',
           'tutor_withdrew_id',
           'tutor_withdrew_nickname',
+          'max_participants',
+          'class_privacy',
+          'topics',
+          'session_duration_minutes',
+          'participants',
+          'current_participant_count',
+          'group_chat_id',
         ],
       },
     });
@@ -147,6 +155,8 @@ export async function POST(request: Request) {
       const timeB = b.created_at ? new Date(b.created_at).getTime() : 0;
       return timeB - timeA;
     });
+
+    await enrichClassParticipantSummaries(sortedHits);
 
     console.log('[Requests Search] Algolia Response:', {
       hitsCount: sortedHits.length,
@@ -293,6 +303,8 @@ async function fallbackToFirestore(
         });
       }
     }
+
+    await enrichClassParticipantSummaries(requests);
 
     // Get total count (approximate for performance)
     const totalSnapshot = await adminDb.collection('requests').count().get();

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import adminApp, { adminDb } from '@/config/firebase-admin';
+import { enrichClassParticipantSummaries } from '@/lib/enrich-class-request';
 
 export async function GET(
   request: NextRequest,
@@ -18,10 +19,12 @@ export async function GET(
       );
     }
 
-    const requestData = {
+    const requestData: any = {
       id: doc.id,
       ...doc.data()
     };
+
+    await enrichClassParticipantSummaries([requestData]);
 
     return NextResponse.json({ request: requestData });
   } catch (error: any) {

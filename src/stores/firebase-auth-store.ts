@@ -63,6 +63,25 @@ interface AuthStore {
   hasRole: (roleName: string) => boolean;
 }
 
+const mapFirebaseAuthError = (error: any): string => {
+  const code = String(error?.code || '');
+  switch (code) {
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+    case 'auth/invalid-login-credentials':
+      return 'Invalid email or password.';
+    case 'auth/invalid-email':
+      return 'Please enter a valid email address.';
+    case 'auth/too-many-requests':
+      return 'Too many failed attempts. Please wait and try again.';
+    case 'auth/network-request-failed':
+      return 'Network error. Please check your internet connection.';
+    default:
+      return error?.message || 'Login failed';
+  }
+};
+
 // Helper function to convert Firebase user to our User type
 const convertFirebaseUser = async (firebaseUser: FirebaseUser): Promise<User> => {
   // Fetch user roles from Firestore
@@ -261,11 +280,13 @@ export const useFirebaseAuthStore = create<AuthStore>()(
       login: async (credentials) => {
         try {
           set({ loading: true, error: null });
+          const email = credentials.email.trim().toLowerCase();
+          const password = credentials.password;
           
           const userCredential = await signInWithEmailAndPassword(
             auth, 
-            credentials.email, 
-            credentials.password
+            email, 
+            password
           );
           
           const user = await convertFirebaseUser(userCredential.user);
@@ -284,7 +305,7 @@ export const useFirebaseAuthStore = create<AuthStore>()(
         } catch (error: any) {
           console.error('Login error:', error);
           set({
-            error: error.message || 'Login failed',
+            error: mapFirebaseAuthError(error),
             loading: false,
             isAuthenticated: false,
           });

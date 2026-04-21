@@ -51,6 +51,29 @@ import {
 import { format } from 'date-fns';
 import { useFirebaseAuthStore } from '@/stores/firebase-auth-store';
 
+function isClassesRequest(request: Request): boolean {
+  return String(request.assistance_type ?? '').toUpperCase() === 'CLASSES';
+}
+
+function parseParticipantIds(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.map(String).filter(Boolean);
+  if (typeof raw === 'string' && raw.trim()) {
+    try {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed.map(String).filter(Boolean);
+    } catch {
+      /* ignore */
+    }
+  }
+  return [];
+}
+
+function toOptionalNumber(value: unknown): number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  const n = Number(value);
+  return Number.isFinite(n) ? n : undefined;
+}
+
 function StudentInfoButton({ studentId }: { studentId?: string }) {
   const [isOpen, setIsOpen] = useState(false);
   const [student, setStudent] = useState<any | null>(null);
@@ -617,6 +640,18 @@ function RequestCard({ request }: { request: Request }) {
   };
 
   const hasIssueReported = request?.issue_reported === "1";
+  const isClass = isClassesRequest(request);
+  const maxParticipants = toOptionalNumber(request.max_participants);
+  const participantIds = parseParticipantIds(request.participants);
+  const enrolledFromDoc =
+    toOptionalNumber(request.current_participant_count) ?? participantIds.length;
+  const enrolled =
+    request.class_participant_summary?.enrolled ?? enrolledFromDoc;
+  const pendingParticipantPayments =
+    request.class_participant_summary?.pending_payment_joins ?? 0;
+  const classPrivacy = request.class_privacy
+    ? String(request.class_privacy).toUpperCase()
+    : null;
   
   // Normalize cancel reason
   const normalizedCancelReason = request.cancel_reason || request.cancelReason;
@@ -773,6 +808,41 @@ function RequestCard({ request }: { request: Request }) {
             <span className="text-muted-foreground flex-shrink-0">Country:</span>
             <span className="font-medium text-right ">{request.country}</span>
           </div>
+          {isClass && (
+            <>
+              {maxParticipants !== undefined && (
+                <div className="flex justify-between text-sm gap-2">
+                  <span className="text-muted-foreground flex-shrink-0">Max participants:</span>
+                  <span className="font-medium text-right">{maxParticipants}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-sm gap-2">
+                <span className="text-muted-foreground flex-shrink-0">Enrolled (paid seats):</span>
+                <span className="font-medium text-right">{enrolled}</span>
+              </div>
+              {classPrivacy && (
+                <div className="flex justify-between text-sm gap-2">
+                  <span className="text-muted-foreground flex-shrink-0">Class privacy:</span>
+                  <span className="font-medium text-right">{classPrivacy}</span>
+                </div>
+              )}
+              <div className="flex justify-between text-sm gap-2">
+                <span className="text-muted-foreground flex-shrink-0">Participant payments pending:</span>
+                <span className="font-medium text-right">
+                  {pendingParticipantPayments > 0 ? (
+                    <span className="text-amber-700">{pendingParticipantPayments}</span>
+                  ) : (
+                    <span className="text-green-700">0</span>
+                  )}
+                </span>
+              </div>
+              {!request.student_id || String(request.student_id).trim() === '' ? (
+                <div className="text-xs text-muted-foreground rounded-md bg-muted/60 px-2 py-1.5">
+                  Tutor-created class: students join and pay per seat (see pending count above).
+                </div>
+              ) : null}
+            </>
+          )}
         </div>
         
         <div className="border-t pt-3">
@@ -788,9 +858,12 @@ function RequestCard({ request }: { request: Request }) {
                 });
                 return (
                   <>
-                    <span className="text-muted-foreground">Student Price:</span>
+                    <span className="text-muted-foreground">
+                      {isClass ? 'Price per student:' : 'Student Price:'}
+                    </span>
                     <div className="font-semibold text-green-600">
                       ${effectivePrice.price}
+                      {isClass ? <span className="text-xs font-normal"> /student</span> : null}
                       {effectivePrice.isOverride && (
                         <span className="ml-1 text-xs text-muted-foreground">(override)</span>
                       )}

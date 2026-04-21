@@ -239,6 +239,52 @@ export function RequestDetails({ request }: RequestDetailsProps) {
         </div>
       </div>
 
+      {String(request.assistance_type ?? '').toUpperCase() === 'CLASSES' && (
+        <div className="rounded-lg border p-4 space-y-3 bg-muted/20">
+          <div className="font-semibold text-sm">Class details</div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>Max participants</Label>
+              <div className="p-2 bg-muted rounded">{request.max_participants ?? '—'}</div>
+            </div>
+            <div className="space-y-2">
+              <Label>Current enrollments</Label>
+              <div className="p-2 bg-muted rounded">
+                {request.class_participant_summary?.enrolled ??
+                  request.current_participant_count ??
+                  '—'}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Privacy</Label>
+              <div className="p-2 bg-muted rounded">
+                {request.class_privacy ? String(request.class_privacy).toUpperCase() : '—'}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Session duration (minutes)</Label>
+              <div className="p-2 bg-muted rounded">{request.session_duration_minutes ?? '—'}</div>
+            </div>
+            <div className="space-y-2 col-span-2">
+              <Label>Topics</Label>
+              <div className="p-2 bg-muted rounded text-sm">
+                {Array.isArray(request.topics) && request.topics.length > 0
+                  ? request.topics.join(', ')
+                  : '—'}
+              </div>
+            </div>
+            {request.class_participant_summary != null && (
+              <div className="space-y-2 col-span-2">
+                <Label>Participant join payments still pending</Label>
+                <div className="p-2 bg-muted rounded">
+                  {request.class_participant_summary.pending_payment_joins}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Payment Status */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">

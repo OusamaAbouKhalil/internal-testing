@@ -73,6 +73,19 @@ export interface Request {
   zoom_user_id: string | null;
   refunded_amount?: string | number; // numeric stored as text or number
   refund_percentage?: string | number; // refund percentage (0-100) stored as text or number
+  /** Online class (CLASSES) — aligned with Flutter / Firestore */
+  max_participants?: number | string | null;
+  class_privacy?: string | null;
+  topics?: string[] | string | null;
+  session_duration_minutes?: number | string | null;
+  participants?: string[] | string | null;
+  current_participant_count?: number | string | null;
+  group_chat_id?: string | null;
+  /** Enriched in /api/requests/search for CLASSES */
+  class_participant_summary?: {
+    enrolled: number;
+    pending_payment_joins: number;
+  };
 }
 
 export interface TutorOffer {
@@ -95,6 +108,7 @@ export enum RequestType {
   PROJECT = 'PROJECT',
   THESIS = 'THESIS',
   ONLINE = 'ONLINE',
+  CLASSES = 'CLASSES',
   'SOS' = 'Q&A'
 }
 
@@ -180,6 +194,8 @@ export const getRequestTypeLabel = (type: string): string => {
       return 'Q&A';
     case 'one-on-one':
       return 'One-on-One';
+    case 'classes':
+      return 'Online Classes';
     default:
       return type;
   }
